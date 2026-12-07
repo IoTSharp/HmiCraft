@@ -18,7 +18,7 @@
 - 已落下首个 host-side `src/HmiStudio.Core/GenerativeUi.cs` vertical slice：有界 `Kind id key=value` parser、组件/属性白名单、稳定 SHA-256 ID、profile/几何/绑定/预算拒绝、取消、原子 `ProjectStore.Clone` snapshot 和确定性 LVGL C 文本。新增 host manifest 和 bounded create/set/remove patch transaction 后核心测试为 17/17。
 - 当前 parser 是 OpenUI-inspired 受限语法，不是完整 OpenUI Lang 兼容实现；OpenUI Lang adapter、HmiSceneIR 独立 schema、结构 diff/source map、资源包、纯 C loader 和真实 LVGL 编译仍未完成。host manifest 只描述生成元数据，patch transaction 只保证 host source 的原子 Apply，不是设备包校验器。
 - 本轮没有删除 `external/LvglEditor`，没有改动设备固件、没有安装 LVGL 或交叉编译器、没有编译或烧录板卡。删除旧实现、冻结 LVGL 版本、选择板卡和直接采用 OpenUI 依赖均待独立任务与证据。
-- 本轮文档改动与工作区原有未提交改动并存，未提交、未推送。需要继续时先核对 `git status`、父仓脏文档和子模块 gitlink，再建立 GENUI/LVGL 源码任务。
+- 本轮生成式 UI 改动已提交为父仓 `d959310`（`feat(genui): add bounded LVGL generation contracts`）并推送到 `origin/main`。工作区仍保留此前未授权归属的 `docs/adr/0002-embedded-hmi-runtime.md`、`docs/adr/0003-web-and-product-governance.md`、`docs/architecture.md`、`docs/design/embedded-runtime.md` 和 `external/LvglEditor` gitlink 改动，未纳入本次提交。
 - 最新本地验证 `verify-20261208-002611-90b3cf` 通过：restore、Release build、核心合同和 format verify 均退出 0，0 warning/0 error，17/17 contracts passed。仓库 `global.json` 要求 SDK 10.0.401，而本机仅有 11.0.100，本轮用可恢复的临时移位让验证使用已安装 SDK，验证后已恢复原文件；未安装 SDK。
 
 
