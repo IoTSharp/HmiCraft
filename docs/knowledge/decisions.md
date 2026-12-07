@@ -42,6 +42,11 @@
 | D36 | 新建项目/项目设置统一选择与切换目标，保留各语言用户逻辑 | 2026-10-11 用户确认独立默认 C、HmiCraft 自有入口默认 BASIC；手写模块不自动互译，未知或不支持功能诊断并阻止导出；首批基础 BASIC 布局/事件生成及包合同，设备路线继续 | GEN-01/02/05/07/10、OUT-01/04/05 |
 | D37 | LvglEditor 英文门面、三语 README、英中路线和三语 UI；父仓继续中文 | 2026-10-11 用户确认仅子仓 README 英/中/俄、ROADMAP 英/中同步；UI 默认英文且可切换中文/俄语，界面覆盖独立验收；项目约束写入子仓 AGENTS，不把文档翻译当功能通过 | GEN-12、LVE-11、GOV-01 |
 | D38 | 原 C 统一 backend，C/LVGL 下可选 STM32CubeMX/CubeIDE HAL 与 RT-Thread 标准 BSP/SCons profile | 2026-10-11 用户确认本批 profile 持久化/目录/适配合同，默认 generic 兼容旧项目；不增加第四目标；具体 .ioc/BSP/工具链构建与板卡后验 | GEN-13、OUT-02 |
+| D39 | 细化全部路线任务，保留主编号并增加稳定子编号，以表情标记证据支持的完成情况 | 2026-10-11 用户明确要求提高颗粒度、每个任务编号和表情状态；113 个主任务拆为 376 个子任务，交付/前置/验收分别列出，文档和本地/远端证据不替代设备门禁；这是规划细化，不是实现验收 | ROADMAP、docs/roadmap-tasks.md、GOV-01 |
+| D40 | LvglEditor 的实施任务在其仓库继续细化，父仓只追踪集成与设备验收 | 2026-10-11 用户进一步明确“关于lvlgeditor的要在它的仓库里面进一步细化”；子仓英中ROADMAP保留GEN-00～13并拆106子任务，三语门面同步，父仓相关任务引用GEN编号；本地未提交文档不称为固定依赖 | LvglEditor GEN-00～13、docs/roadmap-tasks.md、LVE/OUT/HMI |
+| D41 | 活动产品路线改为 OpenUI-inspired 的 AI-first 生成式 HMI，首版只做 C/LVGL | 2026-12-07 用户明确可以抛弃原 LvglEditor 与旧手动拖动实现，要求参考 OpenUI 复刻生成式 UI，并通过 LVGL C 运行在嵌入式 framebuffer/设备上。采用组件目录、受限流式 UI、HmiSceneIR、确定性 lowering、C 产物和设备 runtime；旧三目标路线与子仓保留历史记录，不再扩展为活动生成器 | ADR-0004、docs/design/generative-ui-lvgl.md、GENUI-01～10 |
+| D42 | 保留并演进 LvglEditor，作为生成式 UI 与 Web 设计器之间的主要参考和承载工作台 | 2026-12-08 用户补充确认 LvglEditor 是连接生成式 UI 与 Web 设计器的最佳参考点。HmiCraft 生成器通过稳定 IR、组件目录和 profile 合同接入其 Web 画布、组件库、预览和交互层；旧实现可选择性复用，不能整体删除或另造平行 Web 设计器。设备仍只消费经过校验的 C/LVGL 产物 | GENUI-01～06、LVE-04/05/06、ADR-0004 |
+| D43 | 对 LvglEditor 采用范围受限的事实判断 | 2026-12-08 源码与路线核对确认：它具备 React/TypeScript Web 画布、层级/属性/资源工作台、WASM 预览入口、版本化 profile/预算和 C source-map 合同，适合作为 Web 设计器承载与参考。其流式模型协议、HmiSceneIR、真实 LVGL/目标编译、设备 runtime 和实板验收仍未闭合，因此不能单独作为生成式 UI 核心或嵌入式兼容证明 | GENUI-01～10、LVE-04/05/06、OUT-02、ADR-0004 |
 
 ## 仍需关闭的问题
 

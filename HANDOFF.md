@@ -2,6 +2,46 @@
 
 更新：2026-10-11，Asia/Shanghai。工作区 `D:\source\HMIlStudio` 从空目录开始，已初始化 Git `main`。最新用户决定与本轮验证列于下节；历史分析和验证保留原时间边界。
 
+## 2026-12-08 LvglEditor 生成式 UI 集成边界
+
+- 用户补充确认 `LvglEditor` 是生成式 UI 与 Web 设计器之间的最佳参考点。此前 D41 中“按历史实现处理并准备删除”的表述已由 D42 修正。
+- `external/LvglEditor` 继续作为 Web 组件库、画布、预览和交互的主要参考与承载工作台。HmiCraft 通过稳定 `hmicraft.genui/1` IR 和设备 profile 接入，旧实现按实际 diff/权属/验证选择性复用。
+- 本次没有删除或重置 `external/LvglEditor`，没有另造平行 Web 设计器。C/LVGL 设备 runtime、包校验和实板门禁仍由 HmiCraft 活动路线单独关闭。
+- 源码核对后的范围判断是：LvglEditor 可复用 Web 画布、层级/属性/资源工作台、WASM 预览入口、profile/预算和 C source-map 合同。其流式模型协议、独立 HmiSceneIR、真实目标编译、纯 C runtime 和板卡验收仍未完成，因此没有把它当作完整生成式 UI 核心或设备兼容证明。
+
+## 2026-12-07 生成式 LVGL HMI 路线
+
+- 用户明确可以抛弃原 LvglEditor 和旧手动拖动实现，要求参考 OpenUI 复刻生成式 UI，并以 C/LVGL 运行在嵌入式 framebuffer 或 HMI 设备上。
+- 已核对 OpenUI 根 README 与 `@openuidev/lang-core` README。可复用事实是组件目录驱动 prompt、逐行流式语言、streaming parser、增量 statement merge 和渐进预览；OpenUI 当前 Web/移动/邮件 renderer、query/mutation runtime 和 telemetry 不进入 MCU。
+- 新路线已写入 [ADR 0004](docs/adr/0004-generative-ui-lvgl.md) 和 [生成式 UI 设计](docs/design/generative-ui-lvgl.md)，并同步知识库、README、架构、CHANGELOG 和本交接。
+- 首个垂直切片是自然语言生成单页监视/报警面板，当前输出 `ui_generated.c/.h` 和 host-side `hmicraft.genui/1` manifest/hash。资源文件、设备包和 source map 仍是目标产物，首版 profile 为 `hmi-lvgl-c/1`。
+- 已落下首个 host-side `src/HmiStudio.Core/GenerativeUi.cs` vertical slice：有界 `Kind id key=value` parser、组件/属性白名单、稳定 SHA-256 ID、profile/几何/绑定/预算拒绝、取消、原子 `ProjectStore.Clone` snapshot 和确定性 LVGL C 文本。新增 host manifest 和 bounded create/set/remove patch transaction 后核心测试为 17/17。
+- 当前 parser 是 OpenUI-inspired 受限语法，不是完整 OpenUI Lang 兼容实现；OpenUI Lang adapter、HmiSceneIR 独立 schema、结构 diff/source map、资源包、纯 C loader 和真实 LVGL 编译仍未完成。host manifest 只描述生成元数据，patch transaction 只保证 host source 的原子 Apply，不是设备包校验器。
+- 本轮没有删除 `external/LvglEditor`，没有改动设备固件、没有安装 LVGL 或交叉编译器、没有编译或烧录板卡。删除旧实现、冻结 LVGL 版本、选择板卡和直接采用 OpenUI 依赖均待独立任务与证据。
+- 本轮文档改动与工作区原有未提交改动并存，未提交、未推送。需要继续时先核对 `git status`、父仓脏文档和子模块 gitlink，再建立 GENUI/LVGL 源码任务。
+- 最新本地验证 `verify-20261208-002611-90b3cf` 通过：restore、Release build、核心合同和 format verify 均退出 0，0 warning/0 error，17/17 contracts passed。仓库 `global.json` 要求 SDK 10.0.401，而本机仅有 11.0.100，本轮用可恢复的临时移位让验证使用已安装 SDK，验证后已恢复原文件；未安装 SDK。
+
+
+## 2026-10-11 LvglEditor 子仓路线细化
+
+- 用户随后明确 LvglEditor 相关任务须在其仓库进一步细化。子仓 `external/LvglEditor` 英中 ROADMAP 已将 GEN-00～13 共 14 个主任务拆为 106 子任务，使用同一编号、状态、前置和验收；三语 README 同步 revision `2026-10-11.7`，CHANGELOG/HANDOFF 同步。父仓 114 个相关追踪条目引用子仓 GEN，113/376 本地编号保持稳定，D40 登记责任归属。
+- 子仓子任务状态：✅ done-local 37、⬜ planned 58、🟡 partial 9、🌐 done-remote 2；14 个主任务仍为 partial 12、planned 1、done-remote 1。每个子任务有归属、交付、直接前置和独立验收；状态按已有证据分层，不能将子项等权换算成工作量百分比。
+- 子仓有界文档检查已扩展到主/子编号、表情状态、双语前置一致性和循环检测；原 5 文件/3 秒/160 链接边界保留，任务上限为 256 行/32 主任务、依赖上限 2048。3 行小输入及 5 个非法状态/依赖案例先通过；最终语法/同步检查退出 0，5 份门面/路线、revision .7、14 主任务/106 子任务、84 链接通过。
+- 子仓实际 Vitest 退出 0：509 项通过、48 项 C 编译跳过；实际 `npm run build`（tsc -b + Vite）退出 0，保留 >500 kB chunk 警告。最终跨仓文档审计检查本地链接/锚点、UTF-8/LF/空白、113/376 父任务编号状态保留及 114 个 GEN 映射。首轮历史 CHANGELOG 行尾空白、次轮审计表达式仅计子锚点的问题已修正，失败和成功回执分别保留。
+- 父仓回归 runId `verify-20261011-102730-8bef70`：restore、Release build、console 核心合同、format verify 均退出 0，0 警告/0 错误，11/11 合同通过，测试独占目录已移除。未改前端行为，浏览器/GUI/远端 CI 仍引用原时间回执；固定 LVGL/.ioc/BSP、脚本/桥接runtime和实板未验，产物仍为 source-contract、deployable=false。
+- 资源审计按 PID、创建时间、完整命令及父进程匹配，已记录进程匹配存活数 0；五份他会话文件 SHA256 未变，IoTEmbedded 保持干净。父 HEAD=`40acabc`、子 HEAD/gitlink=`0ef198a` 均未改，索引未新增暂存；本轮子仓改动仍为本地未提交内容。仅本任务临时审计脚本精确回收，日志/快照/回执保留于 `artifacts/lvgl-roadmap-refinement-20261011/` 与父 verify 前缀目录。
+
+## 2026-10-11 HmiCraft 路线图任务细化（上一轮）
+
+- 用户要求进一步细化路线图、提高颗粒度、全部任务编号并用表情标记完成情况。保留 113 个主任务，拆为 376 个子任务；主路线图逐项链接 [完整子任务与近期队列](docs/roadmap-tasks.md)。D39、README、CHANGELOG 和知识库同步。
+- 主任务原状态保持：📘 done-doc 6、✅ done-local 13、🟡 partial 16、⬜ planned 78。子任务：📘 15、✅ 54、🌐 done-remote 2、🟡 2、⬜ 303。主/子任务是两层视图，不重复计算进度；原 Web/CI/浏览器和 Windows GUI 回执仍按原报告时间边界引用。
+- 每个子任务有交付、直接前置和独立验收；三目标生成/工具链/脚本runtime/设备分别关闭。生成器实现仍归 LvglEditor GEN，通用驱动/解释器归 IoTEmbedded，本仓拥有 HMI runtime、部署和实板集成。R2 新编辑能力归共用 Web UI，已有 Avalonia 切片保持兼容回归。
+- 后续先关闭 E0-04.01～05 的版本/API/包/IO合同和会签；接入 LVE-04.01、LVE-05.01/02 与 OUT-05.01；补 IEB 通用主机/BASIC/存储及 HMI 同包主机运行；首板/profile 配套推进后再验收 INT-03/04/05。硬件选择、性能和许可仍未定稿。
+- 本轮起点 `main`/`40acabc`，本地跟踪 `origin/main` 无ahead/behind；沿用两子模块固定提交，未重新联网刷新远端。既有五份他会话改动（AGENTS、ADR 0002/0003、architecture、embedded-runtime）先存 SHA256 快照，保持原字节与未提交状态。
+- 本轮仅修改规划及同步文档，未改源码或子模块。用户本次未要求 Git 提交/推送，交付保留为本地可审阅改动；没有设备下装、固件升级、PLC 写入、工具安装、自动化或对外发布。
+- 父仓最终回归 `eng/verify.ps1`，runId `verify-20261011-100355-8fc3ef`：restore、Release build、console 核心合同、format verify 均退出 0；构建 0 警告/0 错误，11/11 合同通过，测试独占目录已清理。未改桌面/Web 源码，本轮未重跑 GUI、浏览器、目标工具链或硬件验证。
+- 文档检查先做 2 主任务/5 子任务的小输入试运行，再完整检查 113 主任务/376 子任务：主状态未变，编号唯一且连续，所有任务均有表情/交付/依赖/验收；按主任务和 R 系列展开依赖后无循环；7 份本任务文档的 819 个本地链接/锚点通过，UTF-8/LF、无 BOM、行尾空白及 Git whitespace 检查通过。文档审计退出 0，回执在 `artifacts/roadmap-refinement-20261011/document-audit-final.json`。
+- 资源审计按 PID、创建时间、完整命令及父进程匹配，本任务记录进程的匹配存活数为 0；五份他会话文档 SHA256 未变，两子模块保持干净且 gitlink 未改。未启动服务或独占 MCP。仅本轮临时审计脚本在最终复核后精确回收，所有构建日志、快照和 JSON 回执保留于 `artifacts/process/verify-20261011-100355-8fc3ef-*` 与 `artifacts/roadmap-refinement-20261011/`；资源回执为 `resource-audit.json`。
 
 ## 2026-10-11 三目标修订整合（已正式合并；Node20 CI与Pages部署通过）
 

@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### 2026-12-08 LvglEditor 生成式 UI 集成边界
+
+- 根据用户补充决定，保留并演进 `external/LvglEditor`，将其作为生成式 UI 与 Web 设计器之间的主要参考和承载工作台。
+- HmiCraft 的生成器通过 `hmicraft.genui/1` IR、组件目录和设备 profile 接入 LvglEditor 的 Web 画布、组件库、预览和交互层。旧实现按实际 diff 和独立验证选择性复用，不整体删除，也不另造平行 Web 设计器。
+- 按源码核对补充复用边界：LvglEditor 的 Web 画布、资源/属性工作台、WASM 预览入口、profile/预算和 C source-map 合同可作为参考；流式模型协议、独立 HmiSceneIR、目标编译、纯 C runtime 和实板证据不能由现有子仓状态推导。
+
+### 2026-12-07 生成式 LVGL HMI 路线
+
+- 新增 ADR 0004 与生成式 UI 设计文档，确立 OpenUI-inspired 的组件目录、受限流、`hmicraft.genui/1`、确定性布局和 C/LVGL 设备链路。
+- 首版活动目标收敛为 C/LVGL。设备端只运行已验证的 C runtime、LVGL 和资源包，模型、JavaScript、Web renderer、网络 query 和任意脚本留在宿主边界之外。
+- 将 Avalonia 切片和旧三目标输出保留为回归/迁移资料。`external/LvglEditor` 继续作为 Web 设计器参考和集成面，生成式设备 profile、资源预算、source map、哈希校验和回滚成为新的验收边界。
+- 新增 host-side `GenerativeUi` bounded parser、profile/预算检查、原子 snapshot 和确定性 `ui_generated.c/.h` 文本生成，并加入 15 项核心合同测试。它仍是 host source-contract，尚未连接 LVGL 编译、设备 runtime、设备包或实板。
+- 新增 host-side `GenerativeUiManifest`，固定 `hmicraft.genui/1` schema 和 `hmicraft-host-genui/1` generator，记录 profile/display、provenance 与 artifact SHA-256，并拒绝错误的 generator、颜色格式和哈希。核心合同现为 17/17。
+- 新增 bounded host patch transaction，支持按稳定 Kind/ID 执行 create/set/remove，限制操作数量，失败时保留原 source，并在最终生成前重新执行全部 schema/profile 校验。核心合同现为 17/17。
+
+### 2026-10-11 路线图任务细化
+
+- 用户进一步明确 LvglEditor 的实施细化归其仓库：子仓英中路线增加 106 个 GEN 子任务，父仓相关子任务链接到权威编号并转为消费/会签/验收追踪；三语子仓 README、revision .7 和有界文档校验同步。
+- 保留 113 个主任务 ID，新增 376 个子任务编号，每个子任务列出交付、前置依赖和独立验收；主路线图逐项链接到完整拆解及近期队列。
+- 统一 📘 done-doc、✅ done-local、🌐 done-remote、🟡 partial、⬜ planned 状态；沿用已有证据，文档/源码包/远端回执不关闭 runtime、实板、工业或发行门禁。
+- 细化三目标构建与运行、BASIC API/包合同、通用主机 port、设备更新恢复、工业验收和商业交付；R2 后续编辑能力明确归共用 Web UI，保留原 Avalonia 切片回归。
+- 同步知识库 D39、README 和 HANDOFF；本次为规划文档变更，没有新增实现或设备通过声明。
+
 ### Added（2026-10-10 历史基线）
 
 - 商业样本 A 安装清单、REA artifact 证据、帮助功能矩阵、设备和宏契约报告。

@@ -10,8 +10,11 @@
 
 ## 目标与事实边界
 
-- 原有跨平台桌面切片使用 .NET 10 / Avalonia，核心不依赖桌面 UI。用户新增基于 lvgl-editor 的在线版整合方向；Web 主入口与可选桌面/本地桥按 LVE 路线推进，不自动重做两套画布，也不未经迁移删除现有 C# 能力。
-- `external/LvglEditor` 固定上游提交接入；PR #2/#3 必须按实际 diff 与验证选择采纳，不能因 GitHub 显示可合并就整体合入。LispBM/VESC 后端不自动取代已确认的 BASIC/IoTEmbedded。
+- 2026-12-07 的 D41 将活动路线改为 AI-first 的 C/LVGL 生成式 HMI，2026-12-08 的 D42 保留并演进 `external/LvglEditor` 作为生成式 UI 与 Web 设计器之间的主要参考和承载工作台。新的生成器和设备合同见 `docs/adr/0004-generative-ui-lvgl.md` 与 `docs/design/generative-ui-lvgl.md`。
+- 原有跨平台桌面切片使用 .NET 10 / Avalonia，核心不依赖桌面 UI。`external/LvglEditor` 的 Web 画布、组件库、预览和交互层属于活动参考与集成面，旧三目标输出和 PR 记录按历史证据追溯；D42 之后的新生成器通过稳定 IR/profile 接入，不整体删除或另造平行 Web 设计器。现有 C# 切片与工程兼容基线保留。
+- `external/LvglEditor` 固定上游提交接入。后续改动按实际 diff、依赖权属和验证结果选择性采纳，不能把 GitHub 可合并状态当作设备能力证明。删除、替换或迁移其内容前必须完成独立 diff、资源和验证检查。
+- D41 活动路线由父仓维护 `hmicraft.genui/1`、组件目录、C/LVGL lowering、纯 C runtime 和设备验收。不得把 OpenUI Web renderer、网络 query 或任意模型代码带入 MCU。历史三目标生成器仍按旧文档追踪，不能与新 C/LVGL 合同混写。
+- D43 的源码判断限定复用范围：LvglEditor 的 Web 画布、组件/资源工作台、host preview、profile/预算和 C source-map 可作为活动参考；流式模型协议、HmiSceneIR、目标编译、纯 C runtime 和板卡验收必须有 HmiCraft 自己的证据。
 - 研究覆盖多类商业与开源产品；具体样本身份、原始资料和详细回执存放在仓库外的独立本地研究目录。源安装只读，分析输出必须显式指定私有目录；不把身份映射写入仓库。仓库采用匿名来源编号、功能结论与本项目选择，不写竞品名称、识别路径、型号或可回查的源文件摘要。实际采用的开源依赖与许可归属仍准确标注；详见研究规范。
 - 区分文档声明、静态配置、PE 事实、REA Evidence、原程序运行、新实现测试和真实硬件证明。
 - 不把目录名、字符串、导出名称或成功构建当作行为/格式/硬件兼容证明。
@@ -19,8 +22,9 @@
 
 ## 设计器与设备执行层分工
 
-- 当前主线是 VB6 式设计器生成 BASIC 布局/事件代码和资源包，在 IoTEmbedded + LVGL 的 MCU 设备运行；旧 外部样本 工程、C 宏、旧屏下装后置，不作为新设备主线前置。
-- 生成布局代码与用户 BASIC 事件代码必须分开，重生成/重命名/保存不得覆盖用户逻辑。用稳定控件 ID 和 source map 关联诊断。
+- 活动实现只围绕宿主端组件目录、受限流、`hmicraft.genui/1`、确定性 LVGL lowering 和纯 C runtime 展开。模型输出必须经过 schema、能力、布局、资源、事件和内存预算校验，设备端不能运行模型、JavaScript、Web renderer 或任意脚本。
+- D32～D40 曾确认 C/LVGL、LispBM/VESC、BASIC/IoTEmbedded 三条输出主线和各自用户代码隔离，这些规则保留给历史工程追溯。D41 活动范围只实现 C/LVGL 生成式 HMI，旧工程、C 宏、旧屏下装继续后置。
+- 活动生成结果使用稳定控件 ID、source map、snapshot 和结构 diff。历史 BASIC 生成代码与用户事件代码的隔离规则仍适用于旧路线，不扩展新的 BASIC 后端。
 - IoTEmbedded 以 `external/IoTEmbedded` 固定 Git 子模块引入；通用 MCU/RTOS/BSP、显示/输入驱动、GPIO/ADC/PWM/总线/协议、BASIC 内核与存储改进归子项目，遵守其 AGENTS。
 - 本仓 `firmware/` 拥有纯 C 的 HMI 控件封装、LVGL port、脚本 HMI 扩展、包/事件/变量/IO绑定及产品集成。IoTEmbedded 不得反向依赖本仓或 HMI 包格式；不复制永久私有版通用驱动。
 - 普通界面变化更新资源/脚本包；新增原生控件/API/驱动才要求固件升级。编辑 schema、包格式、runtime/API、board profile 和 LVGL/框架版本分别管理。

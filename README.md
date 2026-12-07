@@ -1,8 +1,18 @@
 # HmiCraft · 可编程人机界面平台
 
+## 当前活动路线
+
+2026-12-07 起，HmiCraft 采用 AI-first 的生成式 HMI 路线。用户以自然语言描述屏幕、设备能力、变量和交互，宿主生成受限的 OpenUI-inspired UI 流，解析为 `hmicraft.genui/1`，校验后生成 C/LVGL 和可回滚设计包。设备端只运行 C runtime、LVGL 和已登记资源。详细决定见 [ADR 0004](docs/adr/0004-generative-ui-lvgl.md) 与 [生成式 UI 设计](docs/design/generative-ui-lvgl.md)。
+
+`external/LvglEditor` 保留并继续作为生成式 UI 与 Web 设计器之间的主要参考和承载工作台。AI 生成结果通过稳定 IR/profile 进入其组件库、画布、预览和交互层，用户可以在 Web 设计器中审阅和修改，再回到 C/LVGL lowering。Avalonia 切片和旧三目标输出记录保留用于回归和迁移判断。
+
+当前可验证的复用范围是 Web 画布、组件/资源工作台、host preview、profile/预算和 C source-map 合同。流式模型协议、独立 HmiSceneIR、目标编译、纯 C runtime 和实板验收仍由 HmiCraft 单独关闭。
+
+历史路线图保留 113 个主任务和 376 个子任务，采用 `E0-04.01` 这样的稳定编号。当前活动任务是 `GENUI-01`～`GENUI-10`，详见 [主路线图](ROADMAP.md) / [子任务清单](docs/roadmap-tasks.md)。`external/LvglEditor` 的 14 个 GEN 主任务和 106 个子任务继续作为 Web 设计器参考和可选择性复用的实现来源，生成式 C/LVGL 设备门禁仍由父仓单独验收。
+
 英文品牌 **HmiCraft**、中文名 **可编程人机界面平台**；**IoTSharp/HmiCraft 已创建并推送，按用户最新决定保持公开**。当前代码标识仍为 `HmiStudio`，工程扩展名仍为 `.hmistudio.json`，后续命名迁移单独验收。
 
-构建设计器和设备执行层：**可视化设计统一基于 lvgl-editor**，主入口按 **Web 编辑器 + 可选桌面/本地桥** 推进，按 VB6 式工作流编辑页面、属性与事件。共用工程模型，规划 **C/LVGL、LispBM/VESC、BASIC/IoTEmbedded 三条正式输出主线**；其中 BASIC/IoTEmbedded 面向自有工业 HMI 设备。已有 **C# / .NET 10 + Avalonia** 离线切片保留为兼容与回归基线，后续可视化能力在同一 Web 工作台演进；桌面集成先 Windows，再 Linux/macOS。
+产品主线是宿主端生成和设备端 C/LVGL 执行。宿主可以是 Web、桌面或本地桥，三者共用组件目录、生成协议和预览合同。设备 profile 冻结 LVGL 版本、屏幕、颜色格式、输入 ABI、内存预算和控件能力。C#/.NET 10 + Avalonia 切片保留为历史回归材料，不再决定生成式 UI 的模型。
 
 BASIC 路线的基础固件内置 LVGL、控件库、BASIC 扩展和驱动；通常只更新布局 BASIC、业务脚本及图片/字体/动画资源。**LvglEditor 负责可视化与三种输出，HmiCraft 初始化编辑器时选择目标并提供设备/API profile**；本仓负责产物消费、HMI 运行时、包加载/事件/变量/IO绑定和部署。IoTEmbedded 负责通用 MCU/RTOS/驱动/解释器/存储。子项目实施计划见 [LvglEditor 中文路线图](external/LvglEditor/ROADMAP.zh-CN.md) / [English](external/LvglEditor/ROADMAP.md)。仅子仓采用英/中/俄 README 和英中路线；UI 默认英文并支持中俄切换，完整覆盖独立验证，父仓门面继续中文。首款按 4.3～7 寸、24V、触摸、RS485 的工业 HMI 研究；OPC UA 首版经网关转 Modbus/TCP。
 
@@ -14,7 +24,7 @@ BASIC 路线的基础固件内置 LVGL、控件库、BASIC 扩展和驱动；通
 
 2026-10-10 的 Web 固定基线曾实际检查：静态 bundle 成功，TypeScript 检查失败；已执行的 390 项 Vitest 中 386 项通过、4 项失败，依赖特定 Linux/Emscripten 环境的 C 编译测试未运行。当时尚未执行浏览器交互验收或部署站点；2026-10-11的小样例浏览器结果另列于本轮报告，见 [在线基线验证](docs/verification-hmicraft-bootstrap-2026-10-10.md)。
 
-## 启动
+## 历史桌面切片启动
 
 需要 .NET SDK 10.0.401；NuGet 依赖在 `Directory.Packages.props` 固定。
 
@@ -22,7 +32,7 @@ BASIC 路线的基础固件内置 LVGL、控件库、BASIC 扩展和驱动；通
 dotnet run --project src/HmiStudio.Desktop -c Release
 ```
 
-程序直接打开 800×480 离线泵站示例。在编辑模式下添加、选择、拖动控件，或在右侧修改属性。进入离线模拟后，按钮/Boolean 变量控制指示灯，Number 变量驱动数值显示；停止后恢复初始值。保存使用 `.hmistudio.json`，示例文件见 `samples/offline-demo.hmistudio.json`。
+这个入口属于历史 Avalonia 切片，会直接打开 800×480 离线泵站示例。在编辑模式下可以添加、选择和拖动控件，或在右侧修改属性。进入离线模拟后，按钮/Boolean 变量控制指示灯，Number 变量驱动数值显示；停止后恢复初始值。保存使用 `.hmistudio.json`，示例文件见 `samples/offline-demo.hmistudio.json`。它不代表当前生成式 UI 的主入口。
 
 工程文件支持多个画面的存储，但当前界面只编辑第一个画面；不会把其他画面删除。变量定义与画面管理界面在后续路线中。当前变量面板显示前四项，尚无完整变量表。
 
@@ -33,9 +43,10 @@ dotnet run --project src/HmiStudio.Desktop -c Release
 - [项目知识库](docs/knowledge/README.md)：产品定位、已确认决策、开源边界、商业/OEM/定制规则和仓库计划。
 - [决策登记](docs/knowledge/decisions.md)：区分用户确认、规划结论、源码事实和未定项。
 - [研究与匿名规范](docs/knowledge/research-and-attribution.md)：多类商业/开源研究形成自身结论；详细来源仅保留在仓库外本地，实际依赖准确归属。
-- [路线图](ROADMAP.md)：阶段、依赖、交付 ID、验收和下一顺序。
+- [路线图](ROADMAP.md) / [细化任务](docs/roadmap-tasks.md)：主任务与子任务编号、表情状态、归属、依赖、独立验收和近期执行队列。
 - [开源与商业边界](docs/knowledge/open-source-boundaries.md) / [设备、OEM 与定制业务](docs/knowledge/business-and-oem.md)。
 - [设备执行层与项目分工](docs/design/embedded-runtime.md)：VB6 式设计、生成 BASIC、固件/资源包、持续事件、IO 和协议职责。
+- [生成式 UI 与 LVGL C 设计](docs/design/generative-ui-lvgl.md)：组件目录、流式协议、HmiSceneIR、C lowering、设备 runtime 和验收门禁。
 - [硬件选型草案](docs/design/hardware-selection.md)：P4/STM32H7/S3 候选、厂商价格证据、工业配置、成本与验证门槛。
 - [IoTEmbedded 能力基线](docs/analysis/iotembedded-baseline.md)：固定提交的真实能力、缺口和上游改进清单。
 - [设备目录入口](firmware/README.md) / [设备架构决策](docs/adr/0002-embedded-hmi-runtime.md)。

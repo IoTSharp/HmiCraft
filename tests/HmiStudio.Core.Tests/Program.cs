@@ -18,7 +18,13 @@ var tests = new (string Name, Func<Task> Run)[]
     ("simulation rejects invalid writes and unknown tags", SimulationErrors),
     ("invalid and cancelled saves preserve existing bytes", FailedSave),
     ("failed replacement preserves target and removes owned temporary file", FailedReplacement),
-    ("null or oversized documents fail closed", InvalidDocument)
+    ("null or oversized documents fail closed", InvalidDocument),
+    ("generative UI parses bounded statements and emits deterministic LVGL C", GenerativeUiGeneration),
+    ("generative UI rejects unknown components and unsafe code", GenerativeUiRejections),
+    ("generative UI cancellation prevents a partial snapshot", GenerativeUiCancellation),
+    ("generative UI assigns components to explicit screens", GenerativeUiScreens),
+    ("generative UI manifest hashes validated artifacts deterministically", GenerativeUiManifestContract),
+    ("generative UI patches apply atomically within a bounded transaction", GenerativeUiPatchContract)
 };
 var failures = 0;
 try
@@ -214,6 +220,137 @@ async Task InvalidDocument()
     await using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write))
         stream.SetLength(ProjectStore.MaximumDocumentBytes + 1L);
     await ThrowsAsync<InvalidDataException>(() => ProjectStore.LoadAsync(path, deadline.Token));
+}
+
+Task GenerativeUiGeneration()
+{
+    const string source = """
+        Screen main width=480 height=320 bg=#101927
+        Tag running type=bool value=0
+        Tag level type=number value=64.5
+        Panel controls x=24 y=24 w=432 h=272 fill=#1C2A3C
+        Label title x=44 y=40 w=300 h=28 text="PUMP STATION"
+        Button start x=44 y=90 w=160 h=44 text="START" bind=running action=toggle fill=#246FDC
+        Bar tank x=44 y=160 w=300 h=20 bind=level fill=#38D9A9
+        Switch enabled x=44 y=210 w=60 h=32 bind=running action=toggle
+        Image logo x=360 y=44 w=64 h=64 resource=logo_icon
+        """;
+    var profile = new GenerativeUiProfile("hmi-lvgl-c/1", 480, 320);
+    var first = GenerativeUi.Generate(source, profile);
+    var second = GenerativeUi.Generate(source, profile);
+    Check(first.Succeeded, string.Join(Environment.NewLine, first.Diagnostics.Select(d => d.Message)));
+    Check(second.Succeeded, "Second generation failed.");
+    Check(first.Files!.Header == second.Files!.Header && first.Files.Source == second.Files.Source, "Generation was not deterministic.");
+    Check(first.Snapshot!.Project.Screens.Count == 1 && first.Snapshot.Project.Screens[0].Widgets.Count == 6, "Unexpected generated widget count.");
+    Check(first.Snapshot.Project.Tags.Count == 2, "Unexpected generated tag count.");
+    Check(first.Files.Source.Contains("lv_obj_add_event_cb", StringComparison.Ordinal), "Generated event callback is missing.");
+    Check(first.Files.Source.Contains("lv_label_set_text(ui->ui_title", StringComparison.Ordinal), "Generated label is missing.");
+    return Task.CompletedTask;
+}
+
+Task GenerativeUiRejections()
+{
+    var profile = new GenerativeUiProfile("demo", 480, 320);
+    var unknown = GenerativeUi.Parse("Screen main\nChart chart x=0 y=0 w=100 h=40", profile);
+    Check(unknown.Diagnostics.Any(d => d.Code == "schema.component"), "Unknown component was accepted.");
+    var unsafeCode = GenerativeUi.Parse("Screen main\nLabel title text=ok code=lv_obj_del(x)", profile);
+    Check(unsafeCode.Diagnostics.Any(d => d.Code == "schema.property"), "Arbitrary code property was accepted.");
+    var badBinding = GenerativeUi.Generate("Screen main\nTag count type=number value=4\nButton bad bind=count", profile);
+    Check(!badBinding.Succeeded && badBinding.Diagnostics.Any(d => d.Code == "schema.binding"), "Invalid binding was accepted.");
+    var fractionalGeometry = GenerativeUi.Generate("Screen main\nPanel panel x=1.5 y=0 w=100 h=40", profile);
+    Check(!fractionalGeometry.Succeeded && fractionalGeometry.Diagnostics.Any(d => d.Code == "profile.geometry-integer"), "Fractional geometry was accepted for C output.");
+    var invalidAction = GenerativeUi.Generate("Screen main\nButton title text=ok action=toggle", profile);
+    Check(!invalidAction.Succeeded && invalidAction.Diagnostics.Any(d => d.Code == "schema.action"), "Action was accepted on a non-actionable component.");
+    var childBeforeParent = GenerativeUi.Generate("Screen main\nLabel title parent=panel text=ok\nPanel panel", profile);
+    Check(!childBeforeParent.Succeeded && childBeforeParent.Diagnostics.Any(d => d.Code == "schema.parent-order"), "Child-before-parent output was accepted.");
+    var oversized = GenerativeUi.Parse(new string('x', GenerativeUi.MaximumSourceBytes + 1), profile);
+    Check(oversized.Diagnostics.Any(d => d.Code == "budget.source-bytes"), "Oversized source was accepted.");
+    var missingProfile = GenerativeUi.Parse("Screen main", null);
+    Check(missingProfile.Diagnostics.Any(d => d.Code == "profile.required"), "Missing profile was accepted.");
+    return Task.CompletedTask;
+}
+
+Task GenerativeUiCancellation()
+{
+    using var cancelled = new CancellationTokenSource();
+    cancelled.Cancel();
+    Throws<OperationCanceledException>(() => GenerativeUi.Parse("Screen main", new GenerativeUiProfile("demo", 480, 320), cancelled.Token));
+    return Task.CompletedTask;
+}
+
+Task GenerativeUiScreens()
+{
+    const string source = """
+        Screen main width=480 height=320
+        Screen settings width=480 height=320
+        Label title screen=main x=10 y=10 text="Main"
+        Tag enabled type=bool value=0
+        Button save screen=settings x=10 y=10 text="Save" bind=enabled
+        """;
+    var multiProfile = new GenerativeUiProfile("multi", 480, 320, MaximumScreens: 2);
+    var result = GenerativeUi.BuildSnapshot(GenerativeUi.Parse(source, multiProfile), multiProfile);
+    Check(result.Succeeded, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
+    Check(result.Snapshot!.Project.Screens.Count == 2, "Expected two generated screens.");
+    Check(result.Snapshot.Project.Screens[0].Widgets.Count == 1 && result.Snapshot.Project.Screens[1].Widgets.Count == 1, "Components were assigned to the wrong screens.");
+    Check(result.Snapshot.Project.Screens[0].Widgets[0].Text == "Main" && result.Snapshot.Project.Screens[1].Widgets[0].Text == "Save", "Screen component assignment changed the component content.");
+    var multiScreenGeneration = GenerativeUi.Generate(source, new GenerativeUiProfile("multi", 480, 320, MaximumScreens: 2));
+    Check(!multiScreenGeneration.Succeeded && multiScreenGeneration.Diagnostics.Any(d => d.Code == "generation.single-screen"), "Initial C generator accepted multiple screens.");
+
+    var missingTarget = GenerativeUi.Generate("Screen main\nScreen settings\nLabel title text=Missing", new GenerativeUiProfile("multi", 480, 320, MaximumScreens: 2));
+    Check(!missingTarget.Succeeded && missingTarget.Diagnostics.Any(d => d.Code == "schema.screen-required"), "Missing screen assignment was accepted.");
+    var unknownTarget = GenerativeUi.Generate("Screen main\nLabel title screen=missing", new GenerativeUiProfile("single", 480, 320));
+    Check(!unknownTarget.Succeeded && unknownTarget.Diagnostics.Any(d => d.Code == "schema.screen"), "Unknown screen assignment was accepted.");
+    return Task.CompletedTask;
+}
+
+Task GenerativeUiManifestContract()
+{
+    const string source = "Screen main width=480 height=320\nLabel title text=Hello";
+    var generation = GenerativeUi.Generate(source, new GenerativeUiProfile("hmi-lvgl-c/1", 480, 320));
+    Check(generation.Succeeded, "Manifest fixture generation failed.");
+    const string requestHash = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    var first = GenerativeUiManifest.Create(generation, requestHash, "test-model", "local");
+    var second = GenerativeUiManifest.Create(generation, requestHash, "test-model", "local");
+    Check(first.Schema == "hmicraft.genui/1", "Manifest schema is incorrect.");
+    Check(first.HeaderHash.Length == 71 && first.SourceHash.Length == 71 && first.ArtifactHash.Length == 71, "Manifest hashes are malformed.");
+    Check(GenerativeUiManifest.Serialize(first) == GenerativeUiManifest.Serialize(second), "Manifest serialization is not deterministic.");
+    var tampered = first with { Schema = "hmicraft.genui/2" };
+    Throws<InvalidDataException>(() => GenerativeUiManifest.Serialize(tampered));
+    Throws<InvalidDataException>(() => GenerativeUiManifest.Serialize(first with { Generator = "other/1" }));
+    Throws<InvalidDataException>(() => GenerativeUiManifest.Serialize(first with { Display = new GenerativeUiDisplay(480, 320, "ARGB8888") }));
+    Throws<InvalidDataException>(() => GenerativeUiManifest.Serialize(first with { ArtifactHash = "bad" }));
+    Throws<ArgumentException>(() => GenerativeUiManifest.Create(generation, "bad", "test-model", "local"));
+    return Task.CompletedTask;
+}
+
+Task GenerativeUiPatchContract()
+{
+    const string source = "Screen main width=480 height=320\nTag running type=bool value=0\nLabel title text=Hello\n";
+    var profile = new GenerativeUiProfile("hmi-lvgl-c/1", 480, 320);
+    var patches = new GenerativeUiPatch[]
+    {
+        new(GenerativeUiPatchOperation.Set, GenerativeUiElementKind.Label, "title", "text", "Updated screen"),
+        new(GenerativeUiPatchOperation.Create, GenerativeUiElementKind.Button, "start", Properties: new Dictionary<string, string>
+        {
+            ["x"] = "20", ["y"] = "40", ["w"] = "120", ["h"] = "44", ["text"] = "START", ["bind"] = "running", ["action"] = "toggle"
+        }),
+    };
+    var applied = GenerativeUiPatches.Apply(source, patches, profile);
+    Check(applied.Succeeded, string.Join(Environment.NewLine, applied.Diagnostics.Select(d => d.Message)));
+    Check(applied.Source.Contains("text=\"Updated screen\"", StringComparison.Ordinal), "Set patch was not serialized.");
+    Check(applied.Source.Contains("Button start", StringComparison.Ordinal), "Create patch was not serialized.");
+    Check(applied.Generation?.Snapshot?.Project.Screens[0].Widgets.Count == 2, "Patched generation did not contain both controls.");
+
+    var rejected = GenerativeUiPatches.Apply(source, [new(GenerativeUiPatchOperation.Set, GenerativeUiElementKind.Label, "title", "code", "lv_obj_del(x)")], profile);
+    Check(!rejected.Succeeded && rejected.Source == source && rejected.Generation is null, "Invalid patch changed the source atomically.");
+    Check(rejected.Diagnostics.Any(d => d.Code == "schema.property"), "Invalid patch did not retain schema diagnostics.");
+
+    var limited = new GenerativeUiProfile("hmi-lvgl-c/1", 480, 320, MaximumPatchOperations: 1);
+    var overBudget = GenerativeUiPatches.Apply(source, patches, limited);
+    Check(!overBudget.Succeeded && overBudget.Source == source && overBudget.Diagnostics.Any(d => d.Code == "budget.patch-operations"), "Patch operation budget was not enforced.");
+    var invalidProfile = GenerativeUiPatches.Apply(source, [], new GenerativeUiProfile("hmi-lvgl-c/1", 480, 320, MaximumPatchOperations: 0));
+    Check(!invalidProfile.Succeeded && invalidProfile.Diagnostics.Any(d => d.Code == "profile.budget"), "Invalid patch profile budget was accepted.");
+    return Task.CompletedTask;
 }
 
 async Task<string> SaveDemo(string name)
